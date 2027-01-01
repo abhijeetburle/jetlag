@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jet Lag Planner</title>
+<meta name="description" content="A sleep and light plan for both ends of your trip.">
+<meta name="theme-color" content="#DFE5E1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Jet Lag">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<script>
+  // Before first paint, so the page never flashes the wrong theme.
+  let theme; try { theme = localStorage.getItem('jetlag-theme'); } catch {}
+  document.documentElement.dataset.theme = theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="top"><button class="theme" id="theme" role="switch" aria-checked="false" aria-label="Dark theme">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M5.6 18.4l1.1-1.1M17.3 6.7l1.1-1.1"/></svg>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+</button></div>
+<main id="app"><noscript>This app needs JavaScript turned on.</noscript></main>
+<div id="status" role="status"></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>
