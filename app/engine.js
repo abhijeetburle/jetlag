@@ -10,6 +10,7 @@ import { H, parseLocal, dayOf, instant, parseHM, offset } from './time.js';
 const LOWS = { early: 3.5, middle: 3, late: 2.5 }; // hours from body low point to wake
 const PREP = 1;             // h/day while still at the starting place
 const EARLIER = 1, LATER = 1.5;
+const RETURN_PREP = 3;      // most days of a stay spent moving back
 const AIRPORT = 3;          // be up this long before departure
 const NUDGE = 1.5;          // max offset from normal local bedtime after arrival
 const CAFFEINE = 8;         // stop this long before bed
@@ -18,17 +19,48 @@ const round = t => Math.round(t / (H / 4)) * (H / 4);
 const clip = (a, lo, hi) => ({ start: Math.max(a.start, lo), end: Math.min(a.end, hi) });
 const hrs = a => (a.end - a.start) / H;
 
+// Quicker way to move the clock by r hours, allowing the long way round.
+function choose(r) {
+  if (Math.abs(r) < 0.01) return 0;
+  const earlier = r > 0 ? r : r + 24, later = r > 0 ? 24 - r : -r;
+  return earlier / EARLIER <= later / LATER ? earlier : -later;
+}
+// Hours the body clock must move for this trip (+ = earlier).
+export function shiftFor(home, dest, t) {
+  const d = offset(t, dest.tz) - offset(t, home.tz);
+  return choose(((d + 36) % 24) - 12);
+}
+// Days to start adjusting before leaving. Up to 3 hours can be done fully at
+// home; beyond that, one more day per 3 hours, since bedtimes soon get too odd
+// to live with. Never longer than the stay itself.
+export function autoPrep(trip) {
+  const t = trip.depart ? parseLocal(trip.depart, trip.home.tz) : Date.now();
+  const n = Math.abs(shiftFor(trip.home, trip.dest, t));
+  const days = Math.min(7, Math.ceil(n <= 3 ? n : 3 + (n - 3) / 3));
+  const nights = trip.roundTrip && trip.arrive && trip.returnDepart
+    ? Math.round((Date.parse(trip.returnDepart.slice(0, 10)) - Date.parse(trip.arrive.slice(0, 10))) / (24 * H)) : Infinity;
+  return Math.max(0, Math.min(days, nights));
+}
+// Days actually used: never more than it takes to adjust fully.
+export function prepDays(trip) {
+  if (trip.prep === 'auto') return autoPrep(trip);
+  return Math.min(trip.prep, Math.ceil(Math.abs(shiftFor(trip.home, trip.dest, parseLocal(trip.depart, trip.home.tz)))));
+}
+
+export function sleepError(bed, wake) {
+  if (!bed || !wake) return 'Add your usual bedtime and wake time.';
+  const d = (parseHM(wake) - parseHM(bed) + 24) % 24;
+  if (d < 4 || d > 12) return 'Bedtime and wake time should be 4 to 12 hours apart.';
+}
+
 export function validate(trip) {
   const e = {};
   if (!trip.home) e.home = 'Choose where you live from the list.';
   if (!trip.dest) e.dest = 'Choose your destination from the list.';
   const need = ['depart', 'arrive', ...(trip.roundTrip ? ['returnDepart', 'returnArrive'] : [])];
   for (const k of need) if (!trip[k]) e[k] = 'Add a date and time.';
-  if (!trip.bed || !trip.wake) e.sleep = 'Add your usual bedtime and wake time.';
-  else {
-    const d = (parseHM(trip.wake) - parseHM(trip.bed) + 24) % 24;
-    if (d < 4 || d > 12) e.sleep = 'Bedtime and wake time should be 4 to 12 hours apart.';
-  }
+  const sleep = sleepError(trip.bed, trip.wake);
+  if (sleep) e.sleep = sleep;
   for (const [pre, stops, on] of [['out', trip.stops, true], ['back', trip.returnStops, trip.roundTrip]])
     if (on) (stops ?? []).forEach((s, i) => {
       if (!s.city) e[`${pre}-${i}-city`] = 'Choose the layover city from the list.';
@@ -80,7 +112,7 @@ export function replan(trip, next, now) {
   const plan = buildPlan(trip), t = times(next);
   const started = now >= plan.days[0].start, before = now < t.dep1;
   const from = !started && trip.from ? trip.from : today;
-  if (!started || (before && t.dep1 - now > (trip.prep + 2) * 24 * H)) return { ...fresh, from };
+  if (!started || (before && t.dep1 - now > (prepDays(next) + 2) * 24 * H)) return { ...fresh, from };
   const cycles = plan.legs.flatMap((l, i) => l ? l.cycles.map(c => ({ ...c, leg: l, back: i === 1 })) : []);
   let cur = cycles.findLast(c => c.t <= now), low;
   if (cur) {
@@ -109,13 +141,13 @@ export function buildPlan(trip) {
   const diff = offset(t.arr1, dest) - offset(t.arr1, home);
   const adapt = trip.strategy !== 'home';
   // Set when the plan was rebuilt part-way through a trip.
-  const anchor = trip.anchor;
-  const returning = !!anchor && (anchor.at >= t.dep2 || (anchor.back && t.dep2 - anchor.at <= (trip.prep + 2) * 24 * H));
+  const anchor = trip.anchor, prep = prepDays(trip);
+  const returning = !!anchor && (anchor.at >= t.dep2 || (anchor.back && t.dep2 - anchor.at <= (RETURN_PREP + 2) * 24 * H));
   const placeAt = x => x >= t.dep1 && x < t.dep2 ? trip.dest : trip.home; // clocks switch at take-off
 
   const depDay = dayOf(t.dep1, home);
   const fromDay = trip.from ? Date.parse(trip.from) / (24 * H) : -Infinity;
-  const prep1 = adapt ? Math.max(0, Math.min(trip.prep, depDay - fromDay)) : 0;
+  const prep1 = adapt ? Math.max(0, Math.min(prep, depDay - fromDay)) : 0;
   const startDay = anchor ? dayOf(anchor.at, home) - 1 : depDay - prep1;
   const lastOff = anchor ? [t.dep1, t.dep2].findLast(x => x <= anchor.at) ?? -Infinity : 0;
   const planStart = anchor ? Math.max(lastOff, instant(dayOf(anchor.at, placeAt(anchor.at).tz) * 24 * H, placeAt(anchor.at).tz))
@@ -127,11 +159,6 @@ export function buildPlan(trip) {
     const day = dayOf(c, tz);
     return [-1, 0, 1].map(k => (c - lowOn(day + k, tz)) / H)
       .reduce((a, b) => Math.abs(b) < Math.abs(a) ? b : a);
-  };
-  const choose = r => { // quicker direction, allowing the long way round
-    if (Math.abs(r) < 0.01) return 0;
-    const earlier = r > 0 ? r : r + 24, later = r > 0 ? 24 - r : -r;
-    return earlier / EARLIER <= later / LATER ? earlier : -later;
   };
 
   const sleeps = [], light = [], legs = [];
@@ -214,7 +241,7 @@ export function buildPlan(trip) {
           // Only start moving back early if already settled, and never for
           // more than a third of the stay.
           if (left > 0 && Math.abs(r) < 0.01 && target > t.arr1 &&
-              left <= Math.min(trip.prep, Math.floor(stayNights / 3))) { prep2 = left; return true; }
+              left <= Math.min(prep, RETURN_PREP, Math.floor(stayNights / 3))) { prep2 = left; return true; }
           return left <= 0;
         },
       });

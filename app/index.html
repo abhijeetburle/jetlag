@@ -19,16 +19,25 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="top"><button class="gear" id="open-settings" aria-label="Settings">
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>
-</button><button class="theme" id="theme" role="switch" aria-checked="false" aria-label="Dark theme">
+<nav class="top" aria-label="Main">
+  <button class="round" id="go-home" aria-label="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.2 12 4.5l8 6.7M6.2 9.6V19a.8.8 0 0 0 .8.8h10a.8.8 0 0 0 .8-.8V9.6M10 19.6v-5h4v5"/></svg></button>
+  <button class="round" id="open-history" aria-label="Past trips"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 9A8 8 0 1 1 4 12.5M4 5v4.2h4.2M12 8v4.4l3 1.8"/></svg></button>
+  <button class="round" id="open-settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
+</nav>
+<main id="app"><noscript>This app needs JavaScript turned on.</noscript></main>
+<main id="past" hidden></main>
+<dialog id="settings" aria-labelledby="settings-title">
+  <div class="head"><h2 id="settings-title">Settings</h2><button class="theme" id="theme" role="switch" aria-checked="false" aria-label="Dark theme">
   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M5.6 18.4l1.1-1.1M17.3 6.7l1.1-1.1"/></svg>
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
-</button></div>
-<main id="app"><noscript>This app needs JavaScript turned on.</noscript></main>
-<dialog id="settings" aria-labelledby="settings-title">
-  <div class="head"><h2 id="settings-title">Settings</h2><button class="text" id="close-settings">Done</button></div>
-  <div id="home-box"></div>
+</button>
+  <button class="round" id="close-settings" aria-label="Close settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
+  <div id="prefs"></div>
+  <section class="data" aria-labelledby="data-title"><h3 id="data-title">Your data</h3>
+    <p class="hint">Trips, history and settings are saved only on this device, in this browser. Clearing the browser’s data deletes them, so keep a backup.</p>
+    <div class="pair"><button class="secondary" id="backup">Back up</button><button class="secondary" id="restore">Restore</button></div>
+    <input type="file" id="restore-file" accept=".json,application/json" hidden>
+    <p class="hint" id="data-note" role="status"></p></section>
   <p class="credit"><span>Developer</span><a href="https://www.linkedin.com/in/abhijeetburle/" target="_blank" rel="noopener">Abhijeet Burle</a></p>
 </dialog>
 <div id="status" role="status"></div>

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPlan, validate, replan, times } from '../app/engine.js';
+import { buildPlan, validate, replan, times, autoPrep } from '../app/engine.js';
 import { H, wall, parseLocal, instant } from '../app/time.js';
 import { C, P, trips, via, sane, show } from './trips.js';
 import { CITIES, search } from '../app/cities.js';
@@ -73,3 +73,21 @@ test('changing flights before the plan starts just makes a fresh plan', () => {
   const r = replan({ ...trips.nyc_lon, from: '2027-01-01' }, trips.nyc_lon, Date.UTC(2027, 0, 5));
   assert.equal(r.anchor, undefined); assert.equal(r.from, '2027-01-01');
 });
+
+test('automatic preparation fits the route', () => {
+  const auto = (home, dest, x = {}) => autoPrep({ home, dest, depart: '2027-02-10T04:00', ...x });
+  assert.equal(auto(C.bom, P('Singapore', 'Asia/Singapore')), 3);
+  assert.equal(auto(C.bom, C.nyc), 6);
+  assert.equal(auto(C.nyc, C.lon), 4);
+  assert.equal(auto(C.lon, P('Lisbon', 'Europe/Lisbon')), 0);
+  assert.equal(auto(C.bom, C.nyc, { roundTrip: true, arrive: '2027-02-10T10:00', returnDepart: '2027-02-12T10:00' }), 2); // no longer than the stay
+  for (const a of CITIES) { const n = auto(C.bom, a); assert.ok(Number.isInteger(n) && n >= 0 && n <= 7, a.name); }
+});
+for (const [name, base] of Object.entries({ ...trips, ...via })) for (const prep of ['auto', 5, 7])
+  test(`prep ${prep}: ${name}`, () => {
+    const p = buildPlan({ ...base, prep });
+    sane(p);
+    const before = p.days.filter(d => d.seg === 0).length - 1, need = Math.ceil(Math.abs(p.legs[0].shift));
+    assert.equal(before, prep === 'auto' ? autoPrep(base) : Math.min(prep, need));
+    assert.ok(!(p.legs[1]?.prep > 3), 'long wind-down before coming back');
+  });
