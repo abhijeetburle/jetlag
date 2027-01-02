@@ -1,0 +1,20 @@
+name: Main source
+# Kept apart from the other workflow: a skipped job would count as a pass.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited]
+permissions: {}
+jobs:
+  from-develop:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Only develop may be merged into main
+        env:
+          HEAD_BRANCH: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [ "$HEAD_BRANCH" != develop ] || [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then
+            echo "::error::Merge this into develop first, then open a pull request from develop to main."
+            exit 1
+          fi
