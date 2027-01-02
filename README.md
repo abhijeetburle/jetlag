@@ -17,6 +17,6 @@ Open the hosted address, then:
 The body clock's low point is taken as 3 hours before usual wake time. Light after it moves the clock earlier (about 1 h a day); light before it moves it later (about 1.5 h a day). The app picks the quicker direction. These are population averages, not a personal measurement.
 
 ## Branches
-- `main`: the live app. Every push is tested, then published to https://abhijeetburle.github.io/jetlag/
+- `main`: the live app, published to https://abhijeetburle.github.io/jetlag/ on every merge. Protected: it only accepts pull requests from `develop` that pass the tests
 - `develop`: finished work waiting for the next release
 - `feature/<name>`: one change at a time, branched from `develop` and merged back into it
